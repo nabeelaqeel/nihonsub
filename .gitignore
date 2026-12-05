@@ -20,3 +20,4 @@ graphify-out/
 # media files (safety: data/input/* is already ignored, this catches strays)
 *.mkv
 *.mp4
+.venv*/
