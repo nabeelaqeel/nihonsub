@@ -1,0 +1,65 @@
+site_name: NihonSub
+site_description: >-
+  Transcribe Japanese audio (anime, classes) into subtitle files —
+  fully local, no cloud APIs.
+site_url: https://nabeelaqeel.github.io/nihonsub/
+repo_url: https://github.com/nabeelaqeel/nihonsub
+repo_name: nabeelaqeel/nihonsub
+
+docs_dir: docs
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: pink
+      accent: pink
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: pink
+      accent: pink
+      toggle:
+        icon: material/weather-night
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Usage: usage.md
+  - Features:
+      - File Transcribe: features/file-transcribe.md
+      - Live Listen: features/live-listen.md
+      - Overlay App (Windows): features/overlay-app.md
+      - Windows Support: features/windows-support.md
+  - Setup Guides:
+      - VoiceMeeter: voicemeeter.md
+  - Configuration: configuration.md
+  - Development:
+      - Architecture: architecture.md
+      - Contributing: development.md
+      - Git Workflow: git-workflow.md
+      - Lessons Learned: lessons-learned.md
+      - Packaging Plan: plans/packaging.md
+  - Releases:
+      - v0.1: releases/v0.1.md
+      - v0.2: releases/v0.2.md
