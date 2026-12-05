@@ -40,6 +40,7 @@ Requires: Python 3.11+, ffmpeg on PATH.
 |---------|--------|------------|
 | [v0.1](releases/v0.1.md) | `main` | File transcribe + Linux live listen (MVP) |
 | [v0.2](releases/v0.2.md) | `feat/windows-support` | Windows/macOS support, VoiceMeeter, audio meter |
+| [v0.3](releases/v0.3.md) | `staging` | Overlay app, Windows .exe, docs site, VAD-sliced transcription, 155-test suite |
 
 ## Documentation
 
