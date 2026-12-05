@@ -21,6 +21,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -82,6 +83,38 @@ def show(report: dict) -> None:
             print("       " + "\n       ".join(c["traceback"].splitlines()[-6:]))
 
 
+def gui_smoke(exe: Path, workdir: Path, seconds: int = 8) -> tuple[bool, str]:
+    """Launch the frozen app (--demo) like a user would; verify it stays up.
+
+    The exe's built-in crash logger records any failure to
+    NihonSub-crash.log next to the exe — the smoke reports its contents.
+    """
+    proc = subprocess.Popen([str(exe), "app", "--demo"], cwd=str(workdir))
+    time.sleep(seconds)
+    alive = proc.poll() is None
+    subprocess.run(
+        ["powershell.exe", "-NoProfile", "-Command",
+         "Stop-Process -Name NihonSub -Force -ErrorAction SilentlyContinue"],
+        capture_output=True, timeout=60,
+    )
+    try:
+        proc.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+    crash_log = workdir / "NihonSub-crash.log"
+    crash_tail = ""
+    if crash_log.exists():
+        crash_tail = crash_log.read_text(encoding="utf-8", errors="replace").strip()
+        if crash_tail:
+            crash_log.unlink()
+
+    detail = "window stayed open" if alive else f"exited early (code {proc.returncode})"
+    if crash_tail:
+        detail += " | crashlog: " + crash_tail[-500:]
+    return alive and not crash_tail, detail
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", default=None, help="release tag (default: latest)")
@@ -105,7 +138,14 @@ def main() -> int:
     ok, report = run_selftest(exe, TEST_DIR, args.with_model)
     show(report)
     print("\nVERDICT:", "PASS" if ok else "FAIL")
-    return 0 if ok else 1
+    if not ok:
+        return 1
+
+    print("\nGUI launch smoke (a window may appear for ~8s)…")
+    gui_ok, gui_detail = gui_smoke(exe, TEST_DIR)
+    print(f"[{'PASS' if gui_ok else 'FAIL'}] gui-launch: {gui_detail}")
+    print("\nFINAL VERDICT:", "PASS" if gui_ok else "FAIL")
+    return 0 if gui_ok else 1
 
 
 if __name__ == "__main__":

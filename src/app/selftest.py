@@ -60,7 +60,13 @@ def check_silero_vad() -> str:
     model = silero_vad.load_silero_vad()
     chunk = torch.zeros(512, dtype=torch.float32).unsqueeze(0)
     prob = model(chunk, 16000).item()
-    return f"silero-vad {silero_vad.__version__} loaded, forward prob={prob:.4f}"
+    try:
+        from importlib.metadata import version
+
+        ver = version("silero-vad")
+    except Exception:
+        ver = "unknown"  # metadata may be absent in frozen builds
+    return f"silero-vad {ver} loaded, forward prob={prob:.4f}"
 
 
 def check_gui_offscreen() -> str:

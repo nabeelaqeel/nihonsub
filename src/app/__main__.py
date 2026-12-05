@@ -46,6 +46,32 @@ def app_command(
 
     srt_path = Path(output) if output else None
 
+    # Crash logging: windowed builds have no console — every unhandled
+    # error and hard crash is recorded next to the exe so failures are
+    # diagnosable without a terminal. The file handle must stay open for
+    # the app's lifetime (faulthandler writes to it asynchronously).
+    import faulthandler
+    import traceback
+    from datetime import datetime
+
+    crash_log = (
+        Path(sys.executable).parent / "NihonSub-crash.log"
+        if getattr(sys, "frozen", False)
+        else Path.cwd() / "NihonSub-crash.log"
+    )
+    crash_fh = crash_log.open("a", encoding="utf-8")
+
+    def _log_crash(exc_type, exc, tb) -> None:
+        stamp = datetime.now().isoformat(timespec="seconds")
+        crash_fh.write(
+            f"\n=== crash {stamp} ===\n"
+            + "".join(traceback.format_exception(exc_type, exc, tb))
+        )
+        crash_fh.flush()
+
+    sys.excepthook = _log_crash
+    faulthandler.enable(file=crash_fh)
+
     from PySide6.QtWidgets import QApplication
 
     from src.app.controller import OverlayController
