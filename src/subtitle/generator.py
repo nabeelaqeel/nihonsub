@@ -17,7 +17,8 @@ def format_timestamp(seconds: float, fmt: str = "srt") -> str:
 
 def generate_srt(segments: list[dict]) -> str:
     lines = []
-    for i, seg in enumerate(segments, start=1):
+    cue_index = 1
+    for seg in segments:
         start = format_timestamp(seg["start"], "srt")
         end = format_timestamp(seg["end"], "srt")
         text = seg.get("text", "").strip()
@@ -25,17 +26,19 @@ def generate_srt(segments: list[dict]) -> str:
         if not text:
             continue
 
-        lines.append(str(i))
+        lines.append(str(cue_index))
         lines.append(f"{start} --> {end}")
         lines.append(text)
         lines.append("")
+        cue_index += 1
 
     return "\n".join(lines)
 
 
 def generate_vtt(segments: list[dict]) -> str:
     lines = ["WEBVTT", ""]
-    for i, seg in enumerate(segments, start=1):
+    cue_index = 1
+    for seg in segments:
         start = format_timestamp(seg["start"], "vtt")
         end = format_timestamp(seg["end"], "vtt")
         text = seg.get("text", "").strip()
@@ -43,10 +46,11 @@ def generate_vtt(segments: list[dict]) -> str:
         if not text:
             continue
 
-        lines.append(f"{i}")
+        lines.append(f"{cue_index}")
         lines.append(f"{start} --> {end}")
         lines.append(text)
         lines.append("")
+        cue_index += 1
 
     return "\n".join(lines)
 

@@ -30,15 +30,20 @@ pip install -e .
 ## Running Tests
 
 ```bash
+pip install -e ".[dev]"   # pytest is a dev extra
 pytest tests/
 ```
 
+Use the repo venv (`.venv/bin/pytest tests/`) — system python is PEP 668-locked and has no project deps.
+
 ## Making Changes
 
-1. Branch from `main`: `git checkout -b feat/my-feature`
+See [git-workflow.md](git-workflow.md) for the full branch model and release process.
+
+1. Branch from `staging` (the integration branch): `git checkout staging && git checkout -b feat/my-feature`
 2. Make changes, commit with conventional commit messages
-3. Open a pull request back to `main`
-4. Tag releases: `git tag v0.2 && git push origin v0.2`
+3. Merge back into `staging` (PR or local `--no-ff` merge)
+4. Releases: when `staging` is verified, merge to `main`, tag (`v0.x`), push — see the doc for exact steps
 
 ## Pull Request Checklist
 

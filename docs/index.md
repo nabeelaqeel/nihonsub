@@ -23,6 +23,7 @@ Requires: Python 3.11+, ffmpeg on PATH.
 |---------|-------------|------|
 | **File Transcribe** | Batch convert video/audio → .srt / .vtt | [docs](features/file-transcribe.md) |
 | **Live Listen** | Real-time system audio capture + transcription | [docs](features/live-listen.md) |
+| **Overlay App** | Kaguya-styled LiveCaptions-like caption window + Windows .exe | [docs](features/overlay-app.md) |
 | **Windows Support** | WASAPI + sounddevice, VoiceMeeter | [docs](features/windows-support.md) |
 
 ## Platform Support
@@ -47,6 +48,7 @@ Requires: Python 3.11+, ffmpeg on PATH.
 - [Configuration](configuration.md) — `.env` reference
 - [VoiceMeeter Guide](voicemeeter.md) — Windows Bluetooth speaker setup
 - [Development](development.md) — contributing and conventions
+- [Git Workflow](git-workflow.md) — branch model (staging/main) and release process
 - [Lessons Learned](lessons-learned.md) — engineering notes
 
 ## License

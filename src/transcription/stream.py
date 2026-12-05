@@ -52,7 +52,7 @@ class SpeechBuffer:
                 self.speech_start_time = time.time()
                 self.audio_buffer = self.pre_buffer.copy()
 
-            if self.state == "speaking":
+            elif self.state == "speaking":
                 self.audio_buffer = np.concatenate([self.audio_buffer, chunk])
         else:
             self.silence_consecutive += 1

@@ -6,6 +6,7 @@ Transcribe Japanese audio (anime episodes, class recordings) into Japanese text 
 ## Modes
 1. **File transcribe** — Batch transcribe a video/audio file → subtitle file
 2. **Live listen** — Capture system audio in real-time, transcribe continuously
+3. **Overlay app** — GUI caption window (LiveCaptions-style) wrapping live listen; packaged as a Windows .exe via GitHub Actions (`nihonsub_app.spec`, `.github/workflows/build-windows.yml`)
 
 ## Architecture
 
@@ -141,9 +142,12 @@ python -m src listen --model_size small            # faster model for lower late
 - Tests in `tests/` mirroring `src/` structure
 
 ### Git Workflow
-- **Branching**: GitHub Flow — `main` is stable, feature branches (`feat/*`, `fix/*`) PR into `main`
+- **Branching**: two long-lived branches — `staging` (integration, default working branch) and `main` (stable, tagged releases only)
+- **Feature work**: short-lived branches (`feat/*`, `fix/*`, `docs/*`, `chore/*`) cut from `staging`, merged back into `staging`
+- **Releases**: when `staging` is verified → merge to `main` → tag (`v0.1`, `v0.2`, …) → push tag
+- **Hotfixes**: branch from `main`, merge to both `main` and `staging`
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`)
-- **Releases**: Tagged versions (`v0.1`, `v0.2`, etc.)
+- **Details**: `docs/git-workflow.md`
 - User-facing documentation lives in `docs/` — update whenever behavior changes
 
 ---
@@ -206,3 +210,17 @@ Note: `-sample_fmt f32le` is NOT a valid ffmpeg option — use `-f f32le` instea
 **Symptom**: `RuntimeError: expected scalar type Double but found Float` on VAD forward call.
 **Root cause**: silero-vad v6 weights are float32. If input tensor is float64 (e.g. from numpy float64), the internal conv1d fails.
 **Fix**: Always convert: `torch.from_numpy(chunk).unsqueeze(0).float()` before calling the VAD model.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

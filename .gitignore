@@ -14,3 +14,10 @@ data/output/*
 *.mp3
 *.srt
 *.vtt
+
+# graphify build output (regenerate: graphify extract . --code-only && graphify cluster-only .)
+graphify-out/
+# media files (safety: data/input/* is already ignored, this catches strays)
+*.mkv
+*.mp4
+.venv*/
