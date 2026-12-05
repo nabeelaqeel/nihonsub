@@ -184,9 +184,10 @@ class TestTranscribeSliced:
     ) -> None:
         # 0.2 s pad = 3200 samples; slice 1 clamps start at 0,
         # slice 2 clamps end at 32000 (audio length).
+        # merge_gap_s=0.0 disables merging so the two segments stay separate.
         segs = [{"start": 0.0, "end": 1.0}, {"start": 1.5, "end": 2.0}]
         model = _SlicedStubModel()
-        engine.transcribe_sliced(model, "ep.wav", segs)
+        engine.transcribe_sliced(model, "ep.wav", segs, merge_gap_s=0.0)
         assert len(model.calls) == 2
         np.testing.assert_array_equal(model.calls[0][0], self.fake_audio[0:19200])
         np.testing.assert_array_equal(model.calls[1][0], self.fake_audio[20800:32000])
@@ -198,7 +199,9 @@ class TestTranscribeSliced:
             [_FakeSegment(0.0, 0.5, "い")],
         ])
         results, _ = engine.transcribe_sliced(
-            model, "ep.wav", [{"start": 0.0, "end": 1.0}, {"start": 1.5, "end": 2.0}]
+            model, "ep.wav",
+            [{"start": 0.0, "end": 1.0}, {"start": 1.5, "end": 2.0}],
+            merge_gap_s=0.0,
         )
         assert results[0]["start"] == pytest.approx(0.0)
         assert results[0]["end"] == pytest.approx(1.0)
@@ -296,3 +299,43 @@ class TestTranscribeSliced:
 
         assert len(model.calls) == 1
         assert len(model.calls[0][0]) == int(1.2 * SR)  # 1.0 s + 0.2 s pad
+
+
+class TestMergeCloseSegments:
+    def test_merges_within_gap(self) -> None:
+        segs = [{"start": 0.0, "end": 1.0}, {"start": 1.3, "end": 2.0}]
+        out = engine.merge_close_segments(segs, max_gap_s=1.0)
+        assert out == [{"start": 0.0, "end": 2.0}]
+
+    def test_keeps_segments_far_apart(self) -> None:
+        segs = [{"start": 0.0, "end": 1.0}, {"start": 5.0, "end": 6.0}]
+        assert engine.merge_close_segments(segs, max_gap_s=1.0) == segs
+
+    def test_transitive_merge_chain(self) -> None:
+        segs = [
+            {"start": 0.0, "end": 1.0},
+            {"start": 1.5, "end": 2.0},
+            {"start": 2.4, "end": 3.0},
+        ]
+        out = engine.merge_close_segments(segs, max_gap_s=1.0)
+        assert out == [{"start": 0.0, "end": 3.0}]
+
+    def test_sorts_unsorted_input(self) -> None:
+        segs = [{"start": 5.0, "end": 6.0}, {"start": 0.0, "end": 1.0}]
+        out = engine.merge_close_segments(segs, max_gap_s=1.0)
+        assert out == [{"start": 0.0, "end": 1.0}, {"start": 5.0, "end": 6.0}]
+
+    def test_gap_equal_to_max_merges(self) -> None:
+        segs = [{"start": 0.0, "end": 1.0}, {"start": 2.0, "end": 3.0}]
+        out = engine.merge_close_segments(segs, max_gap_s=1.0)
+        assert out == [{"start": 0.0, "end": 3.0}]
+
+    def test_sliced_call_count_reduced_by_merging(
+        self, decode_record: dict
+    ) -> None:
+        # Two segments 0.3 s apart merge under the default 1.0 s gap ->
+        # one Whisper call instead of two (context restoration).
+        segs = [{"start": 0.0, "end": 1.0}, {"start": 1.3, "end": 2.0}]
+        model = _SlicedStubModel()
+        engine.transcribe_sliced(model, "ep.wav", segs)
+        assert len(model.calls) == 1

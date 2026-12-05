@@ -62,6 +62,25 @@ def transcribe_segments(
     return segments
 
 
+def merge_close_segments(
+    segments: list[dict],
+    max_gap_s: float = 1.0,
+) -> list[dict]:
+    """Merge speech segments separated by short gaps.
+
+    Whisper loses accuracy on very short independent clips (no sentence
+    context). Merging VAD segments that are close together gives each slice
+    utterance-scale context while still skipping long silence and music.
+    """
+    merged: list[dict] = []
+    for seg in sorted(segments, key=lambda s: s["start"]):
+        if merged and seg["start"] - merged[-1]["end"] <= max_gap_s:
+            merged[-1]["end"] = max(merged[-1]["end"], seg["end"])
+        else:
+            merged.append({"start": seg["start"], "end": seg["end"]})
+    return merged
+
+
 def transcribe_sliced(
     model,
     audio_path: str | Path,
@@ -69,13 +88,15 @@ def transcribe_sliced(
     language: str = "ja",
     beam_size: int = 5,
     initial_prompt: str | None = None,
+    merge_gap_s: float = 1.0,
 ) -> tuple[list[dict], str]:
     """Transcribe only the VAD speech regions of `audio_path`.
 
-    Decodes the audio once, then transcribes each speech segment
-    ({start, end} in seconds) as an independent slice padded by
-    PAD_SECONDS on both sides (clamped to the audio bounds). Returned
-    segment times are re-offset into original-audio time coordinates.
+    Decodes the audio once, merges segments closer than `merge_gap_s`
+    into utterance-sized chunks, then transcribes each chunk as an
+    independent slice padded by PAD_SECONDS on both sides (clamped to
+    the audio bounds). Returned segment times are re-offset into
+    original-audio time coordinates.
 
     Returns (results, detected_language); the language comes from the
     first transcribed slice's info, falling back to `language`.
@@ -89,7 +110,7 @@ def transcribe_sliced(
     results: list[dict] = []
     detected_language: str | None = None
 
-    for seg in speech_segments:
+    for seg in merge_close_segments(speech_segments, merge_gap_s):
         start_sample = int(seg["start"] * SAMPLE_RATE)
         end_sample = int(seg["end"] * SAMPLE_RATE)
         if end_sample - start_sample < min_samples:
