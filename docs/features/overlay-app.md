@@ -57,6 +57,21 @@ useful for trying the look, testing positions/themes, and CI screenshots.
 
 No Python installation required on the target machine.
 
+### Build the .exe locally on Windows
+
+```powershell
+git checkout staging && git pull
+python -m venv .venv ; .venv\Scripts\activate
+pip install -e ".[build]"
+pyinstaller nihonsub_app.spec --noconfirm
+# → dist\NihonSub.exe
+```
+
+First run of the exe downloads the whisper model (~500 MB for `small`) to the
+local Hugging Face cache, then starts instantly afterwards. If the build
+fails, capture the last ~30 lines of pyinstaller output and the
+`build/NihonSub/warn-NihonSub.txt` file — that pinpoints the missing module.
+
 ## Architecture
 
 ```
