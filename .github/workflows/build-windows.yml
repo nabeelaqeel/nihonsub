@@ -12,6 +12,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write  # required to create the GitHub Release and upload the exe
     steps:
       - uses: actions/checkout@v4
 
