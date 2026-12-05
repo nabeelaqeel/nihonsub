@@ -84,32 +84,27 @@ def show(report: dict) -> None:
 
 
 def gui_smoke(exe: Path, workdir: Path, seconds: int = 8) -> tuple[bool, str]:
-    """Launch the frozen app (--demo), then close it GRACEFULLY.
+    """Launch the frozen app (--demo --auto_quit), verify the graceful path.
 
-    The graceful close is the critical path: the app must return through
-    its normal shutdown (Qt exec returns → entry exits 0) with no error
-    dialog. v0.3.5 failed exactly here — fire's result display crashed on
-    the None stdout of windowed builds when the window closed, but a
-    force-kill in earlier harness versions never reached that path.
-    The exe's crash logger records any failure to NihonSub-crash.log.
+    The app quits ITSELF after `seconds` via --auto_quit — the same
+    graceful close path as the user's X button (Qt exec returns → cleanup
+    → exit 0), with no dependence on window-message delivery. v0.3.5
+    failed exactly this path: fire's result display crashed on the None
+    stdout of windowed builds. The exe's crash logger records any failure
+    to NihonSub-crash.log next to the exe.
     """
-    proc = subprocess.Popen([str(exe), "app", "--demo"], cwd=str(workdir))
-    time.sleep(seconds)
-    alive = proc.poll() is None
+    proc = subprocess.Popen(
+        [str(exe), "app", "--demo", "--auto_quit", str(seconds)],
+        cwd=str(workdir),
+    )
+    time.sleep(min(3.0, seconds / 2))
+    alive_early = proc.poll() is None
 
-    exit_code: int | None = None
-    if alive:
-        subprocess.run(
-            ["powershell.exe", "-NoProfile", "-Command",
-             "(Get-Process -Name NihonSub -ErrorAction SilentlyContinue)"
-             ".CloseMainWindow()"],
-            capture_output=True, timeout=60,
-        )
-        try:
-            proc.wait(timeout=30)
-            exit_code = proc.returncode
-        except subprocess.TimeoutExpired:
-            pass  # still running → probable error dialog blocking exit
+    try:
+        proc.wait(timeout=seconds * 4 + 20)
+        exit_code: int | None = proc.returncode
+    except subprocess.TimeoutExpired:
+        exit_code = None
 
     subprocess.run(
         ["powershell.exe", "-NoProfile", "-Command",
@@ -128,14 +123,14 @@ def gui_smoke(exe: Path, workdir: Path, seconds: int = 8) -> tuple[bool, str]:
         if crash_tail:
             crash_log.unlink()
 
-    if exit_code is None and alive:
-        return False, "did not exit after graceful close (error dialog blocking?)"
-    if exit_code not in (None, 0):
+    if not alive_early:
+        return False, f"exited before auto_quit (code {exit_code})"
+    if exit_code is None:
+        return False, "did not exit after auto_quit (close path broken?)"
+    if exit_code != 0:
         return False, f"graceful close exited with code {exit_code}"
-    if not alive and proc.returncode != 0:
-        return False, f"exited early before close (code {proc.returncode})"
 
-    detail = "graceful close, exit 0"
+    detail = f"alive at 3s, graceful auto_quit exit 0 after {seconds}s"
     if crash_tail:
         detail += " | crashlog: " + crash_tail[-500:]
     return not crash_tail, detail

@@ -61,12 +61,11 @@ jobs:
 
       - name: GUI graceful-close smoke (gates the release)
         run: |
-          $p = Start-Process -FilePath ".\dist\NihonSub.exe" -ArgumentList "app","--demo" -PassThru
-          Start-Sleep -Seconds 8
+          $p = Start-Process -FilePath ".\dist\NihonSub.exe" -ArgumentList "app","--demo","--auto_quit","8" -PassThru
+          Start-Sleep -Seconds 3
           if ($p.HasExited) { Write-Output "exited early: $($p.ExitCode)"; exit 1 }
-          $p.CloseMainWindow() | Out-Null
-          if (-not $p.WaitForExit(30000)) {
-            Write-Output "still running after graceful close (error dialog blocking?)"
+          if (-not $p.WaitForExit(40000)) {
+            Write-Output "did not exit after auto_quit (close path broken?)"
             Stop-Process -Name NihonSub -Force -ErrorAction SilentlyContinue
             exit 1
           }

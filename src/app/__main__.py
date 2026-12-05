@@ -29,6 +29,7 @@ app options (default command):
   --width N            initial overlay width in px (default 560)
   --font_size N        caption font size in px (default 26)
   --demo               scripted captions, no audio capture
+  --auto_quit N        quit gracefully after N seconds
 
 selftest options:
   --selftest_model     also load the whisper model (heavy, downloads)
@@ -63,6 +64,7 @@ def _parse_args(argv: list[str]) -> dict:
     }
     bool_flags = {"demo", "selftest_model"}
     int_flags = {"width", "font_size"}
+    float_flags = {"auto_quit"}
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -82,6 +84,9 @@ def _parse_args(argv: list[str]) -> dict:
             elif name in ("model_size", "output") and i + 1 < len(argv):
                 opts[name] = argv[i + 1]
                 i += 1
+            elif name in float_flags and i + 1 < len(argv):
+                opts[name] = float(argv[i + 1])
+                i += 1
             else:
                 raise SystemExit(f"unknown or incomplete option: {arg}\n{USAGE}")
         elif arg in ("-h", "--help"):
@@ -100,8 +105,13 @@ def app_command(
     demo: bool = False,
     selftest: bool = False,
     selftest_model: bool = False,
+    auto_quit: float | None = None,
 ) -> None:
-    """Run the caption overlay (live system-audio captions)."""
+    """Run the caption overlay (live system-audio captions).
+
+    auto_quit: quit gracefully after N seconds (used by release tests to
+    exercise the same close path as the window's X button, deterministically)
+    """
     if selftest:
         from src.app.selftest import selftest_command
 
@@ -149,6 +159,15 @@ def app_command(
         overlay, model_size=model_size, srt_path=srt_path, demo=demo, parent=overlay
     )
     controller.start()
+
+    if auto_quit is not None and auto_quit > 0:
+        from PySide6.QtCore import QTimer
+
+        def _graceful_auto_close() -> None:
+            overlay.close()
+            qt_app.quit()
+
+        QTimer.singleShot(int(auto_quit * 1000), _graceful_auto_close)
 
     signal.signal(signal.SIGINT, signal.SIG_DFL)  # Ctrl+C quits cleanly
     qt_app.exec()
