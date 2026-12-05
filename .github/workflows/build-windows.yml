@@ -59,6 +59,24 @@ jobs:
           }
           Get-Content .\dist\nihonsub-selftest.txt
 
+      - name: GUI graceful-close smoke (gates the release)
+        run: |
+          $p = Start-Process -FilePath ".\dist\NihonSub.exe" -ArgumentList "app","--demo" -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { Write-Output "exited early: $($p.ExitCode)"; exit 1 }
+          $p.CloseMainWindow() | Out-Null
+          if (-not $p.WaitForExit(30000)) {
+            Write-Output "still running after graceful close (error dialog blocking?)"
+            Stop-Process -Name NihonSub -Force -ErrorAction SilentlyContinue
+            exit 1
+          }
+          if ($p.ExitCode -ne 0) { Write-Output "close exit code: $($p.ExitCode)"; exit 1 }
+          Write-Output "graceful close OK (exit 0)"
+          if (Test-Path .\dist\NihonSub-crash.log) {
+            Get-Content .\dist\NihonSub-crash.log
+            exit 1
+          }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:

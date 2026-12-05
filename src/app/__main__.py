@@ -3,20 +3,93 @@
 Launches the Kaguya-styled caption overlay and the live capture pipeline.
 Runs fully local: faster-whisper + silero-vad, like CLI live mode.
 
-IMPORTANT: keep module-level imports minimal (stdlib + fire). The
---selftest-check interception must run BEFORE any heavy import — a Qt
-check subprocess that has already imported torch segfaults (torch's
-native libs must not load before Qt initializes).
+Why manual arg parsing instead of fire: windowed PyInstaller builds have
+sys.stdout = None, and fire's result-display path calls
+`sys.stdout.isatty()` → 'NoneType' object has no attribute 'isatty' —
+a crash dialog every time the window closed gracefully. The nihonsub
+console CLI (src/__main__.py) keeps fire; it always has a real console.
+
+The --selftest-check interception must run BEFORE any heavy import: a Qt
+check subprocess that has already imported torch segfaults (torch native
+libs must not load before Qt initializes).
 """
 
 from __future__ import annotations
 
+import os
 import signal
 import sys
-from datetime import datetime
 from pathlib import Path
 
-import fire
+USAGE = """usage: NihonSub.exe [app|selftest] [options]
+
+app options (default command):
+  --model_size SIZE    whisper model (small default; medium = quality)
+  --output PATH        write SRT here while showing captions
+  --width N            initial overlay width in px (default 560)
+  --font_size N        caption font size in px (default 26)
+  --demo               scripted captions, no audio capture
+
+selftest options:
+  --selftest_model     also load the whisper model (heavy, downloads)
+"""
+
+
+def _null_console_if_windowed() -> None:
+    """Windowed builds have stdout/stderr = None — point them at devnull.
+
+    Without this, any library that prints (or probes isatty) crashes the
+    way fire did in v0.3.5.
+    """
+    if getattr(sys, "frozen", False) and sys.stdout is None:
+        import io
+
+        devnull = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+        sys.stdout = devnull
+        sys.stderr = devnull
+        sys.stdin = io.StringIO()
+
+
+def _parse_args(argv: list[str]) -> dict:
+    """Minimal parser for the GUI CLI. Returns command + options."""
+    opts: dict = {
+        "command": "app",
+        "model_size": "small",
+        "output": None,
+        "width": 560,
+        "font_size": 26,
+        "demo": False,
+        "selftest_model": False,
+    }
+    bool_flags = {"demo", "selftest_model"}
+    int_flags = {"width", "font_size"}
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("app", "selftest"):
+            opts["command"] = arg
+        elif arg == "--":
+            pass  # legacy fire-style passthrough
+        elif arg.startswith("--"):
+            name = arg[2:].replace("-", "_")
+            if name in bool_flags:
+                opts[name] = True
+            elif name in ("selftest",):
+                opts["command"] = "selftest"
+            elif name in int_flags and i + 1 < len(argv):
+                opts[name] = int(argv[i + 1])
+                i += 1
+            elif name in ("model_size", "output") and i + 1 < len(argv):
+                opts[name] = argv[i + 1]
+                i += 1
+            else:
+                raise SystemExit(f"unknown or incomplete option: {arg}\n{USAGE}")
+        elif arg in ("-h", "--help"):
+            raise SystemExit(USAGE)
+        else:
+            raise SystemExit(f"unexpected argument: {arg}\n{USAGE}")
+        i += 1
+    return opts
 
 
 def app_command(
@@ -28,16 +101,7 @@ def app_command(
     selftest: bool = False,
     selftest_model: bool = False,
 ) -> None:
-    """Run the caption overlay (live system-audio captions).
-
-    model_size: whisper model (small default for latency; medium = quality)
-    output:     optional SRT path; auto-names data/output/live_<timestamp>.srt
-    width:      initial overlay width in px
-    font_size:  caption font size in px
-    demo:       show the UI with scripted captions, no audio capture
-    selftest:   run frozen-build diagnostics (no GUI); exits 0/1
-    selftest_model: with --selftest, also load the whisper model
-    """
+    """Run the caption overlay (live system-audio captions)."""
     if selftest:
         from src.app.selftest import selftest_command
 
@@ -87,35 +151,42 @@ def app_command(
     controller.start()
 
     signal.signal(signal.SIGINT, signal.SIG_DFL)  # Ctrl+C quits cleanly
-    code = qt_app.exec()
+    qt_app.exec()
     controller.stop()
-    if srt_path is not None:
-        print(f"SRT saved to: {srt_path.resolve()}")
-    return code
+    try:
+        if srt_path is not None:
+            print(f"SRT saved to: {srt_path.resolve()}")
+    except Exception:
+        pass  # stdout can still be a devnull shim; never crash at close
 
 
 def selftest_entry(load_model: bool = False) -> None:
-    """`NihonSub.exe selftest [-- --selftest_model]` — frozen diagnostics."""
+    """`NihonSub.exe selftest [--selftest_model]` — frozen diagnostics."""
     from src.app.selftest import selftest_command
 
     selftest_command(load_model=load_model)
 
 
 def main() -> None:
-    # Isolated selftest check: intercept BEFORE fire and BEFORE any heavy
-    # import (frozen exe relaunches itself with --selftest-check <name>;
-    # one segfaulting check must not take down the report, and the Qt
-    # child must not inherit a torch-loaded process).
+    _null_console_if_windowed()
+
+    # Isolated selftest check: intercept BEFORE anything heavy (frozen exe
+    # relaunches itself with --selftest-check <name>; one segfaulting check
+    # must not take down the report, and the Qt child must not inherit a
+    # torch-loaded process).
     if len(sys.argv) >= 3 and sys.argv[1] == "--selftest-check":
         from src.app.selftest import run_single_check_entry
 
         run_single_check_entry(sys.argv[2])  # always os._exit()s
 
-    fire.Fire({
-        "app": app_command,
-        "selftest": selftest_entry,
-        "default": app_command,
-    })
+    opts = _parse_args(sys.argv[1:])
+    command = opts.pop("command")
+
+    if command == "selftest":
+        selftest_entry(load_model=opts.pop("selftest_model"))
+        return
+
+    app_command(**opts)
 
 
 if __name__ == "__main__":
