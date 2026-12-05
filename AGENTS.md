@@ -6,6 +6,7 @@ Transcribe Japanese audio (anime episodes, class recordings) into Japanese text 
 ## Modes
 1. **File transcribe** — Batch transcribe a video/audio file → subtitle file
 2. **Live listen** — Capture system audio in real-time, transcribe continuously
+3. **Overlay app** — GUI caption window (LiveCaptions-style) wrapping live listen; packaged as a Windows .exe via GitHub Actions (`nihonsub_app.spec`, `.github/workflows/build-windows.yml`)
 
 ## Architecture
 
