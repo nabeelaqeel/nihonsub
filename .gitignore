@@ -14,3 +14,6 @@ data/output/*
 *.mp3
 *.srt
 *.vtt
+
+# graphify build output (regenerate: graphify extract . --code-only && graphify cluster-only .)
+graphify-out/
