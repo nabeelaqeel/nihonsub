@@ -74,8 +74,19 @@ def check_gui_offscreen() -> str:
     from PySide6.QtGui import QFontDatabase
     from PySide6.QtWidgets import QApplication
 
+    import PySide6
+
     from src.app.overlay import CaptionOverlay
     from src.app.theme import register_bundled_fonts
+
+    # Bundled platform plugins — a missing qwindows.dll makes the real
+    # (non-offscreen) GUI fail to start at all on end-user machines.
+    from PySide6.QtCore import QLibraryInfo
+
+    platforms_dir = Path(
+        QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)
+    ) / "platforms"
+    plugin_names = sorted(p.name for p in platforms_dir.glob("*")) if platforms_dir.exists() else []
 
     qt_app = QApplication.instance() or QApplication(sys.argv)
     font_ok = register_bundled_fonts()  # AFTER the app exists (order-sensitive)
@@ -87,7 +98,8 @@ def check_gui_offscreen() -> str:
     font_visible = any("Noto Sans JP" in fam for fam in families)
     return (
         f"offscreen overlay {pixmap.width()}x{pixmap.height()}, "
-        f"bundled font registered={font_ok}, visible={font_visible}"
+        f"bundled font registered={font_ok}, visible={font_visible}, "
+        f"platform plugins={plugin_names}"
     )
 
 

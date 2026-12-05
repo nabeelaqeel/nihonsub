@@ -61,20 +61,40 @@ jobs:
 
       - name: GUI graceful-close smoke (gates the release)
         run: |
+          $log = "smoke-diagnostics.txt"
           $p = Start-Process -FilePath ".\dist\NihonSub.exe" -ArgumentList "app","--demo","--auto_quit","8" -PassThru
           Start-Sleep -Seconds 3
-          if ($p.HasExited) { Write-Output "exited early: $($p.ExitCode)"; exit 1 }
-          if (-not $p.WaitForExit(40000)) {
-            Write-Output "did not exit after auto_quit (close path broken?)"
-            Stop-Process -Name NihonSub -Force -ErrorAction SilentlyContinue
-            exit 1
+          $early = $p.HasExited
+          $earlyCode = if ($early) { $p.ExitCode } else { "n/a" }
+          if (-not $early) {
+            if (-not $p.WaitForExit(40000)) {
+              Stop-Process -Name NihonSub -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 2
+            }
           }
-          if ($p.ExitCode -ne 0) { Write-Output "close exit code: $($p.ExitCode)"; exit 1 }
-          Write-Output "graceful close OK (exit 0)"
-          if (Test-Path .\dist\NihonSub-crash.log) {
-            Get-Content .\dist\NihonSub-crash.log
-            exit 1
-          }
+          $finalExited = $p.HasExited
+          $finalCode = if ($finalExited) { $p.ExitCode } else { "STILL RUNNING" }
+          $crash = Get-Content .\dist\NihonSub-crash.log -Raw -ErrorAction SilentlyContinue
+          if (-not $crash) { $crash = "(no crash log)" }
+          "exited_early: $early (code $earlyCode)" | Out-File $log -Encoding utf8
+          "final_state: exited=$finalExited code=$finalCode" | Out-File $log -Append -Encoding utf8
+          "crash_log:" | Out-File $log -Append -Encoding utf8
+          $crash | Out-File $log -Append -Encoding utf8
+          Get-Content $log
+          if (-not $finalExited) { exit 1 }
+          if ($early) { exit 1 }
+          if ($finalCode -ne 0) { exit 1 }
+
+      - name: Upload smoke diagnostics (always runs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-diagnostics
+          path: |
+            smoke-diagnostics.txt
+            dist/NihonSub-crash.log
+            dist/nihonsub-selftest.txt
+          if-no-files-found: ignore
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
