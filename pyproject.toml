@@ -23,3 +23,12 @@ dev = [
 
 [project.scripts]
 nihonsub = "src.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Integration tests (real whisper/silero downloads, audio hardware) are marked
+# `slow` and deselected by default: run them explicitly with `-m slow`.
+addopts = "-m 'not slow'"
+markers = [
+    "slow: integration tests that download models or need audio hardware",
+]

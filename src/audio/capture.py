@@ -12,10 +12,13 @@ def _os_name() -> str:
 # ── Linux: PulseAudio monitor ──────────────────────────
 
 def _find_pulse_monitor() -> str | None:
-    result = subprocess.run(
-        ["pactl", "list", "sources", "short"],
-        capture_output=True, text=True,
-    )
+    try:
+        result = subprocess.run(
+            ["pactl", "list", "sources", "short"],
+            capture_output=True, text=True,
+        )
+    except FileNotFoundError:
+        return None
     for line in result.stdout.strip().split("\n"):
         line = line.strip()
         if not line:

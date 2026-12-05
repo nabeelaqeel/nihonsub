@@ -16,6 +16,7 @@ class LiveDisplay:
         self.segments: list[dict] = []
         self.session_start = time.time()
         self.rms_source: float = 0.0
+        self._srt_index = 0
 
         if self.srt_path:
             self.srt_path.parent.mkdir(parents=True, exist_ok=True)
@@ -46,12 +47,13 @@ class LiveDisplay:
     def _append_srt(self, seg: dict):
         if seg.get("id", 0) < 0:
             return
-        idx = len(self.segments)
-        start_ts = self._format_srt_timestamp(seg["start"] - self.session_start)
-        end_ts = self._format_srt_timestamp(seg["end"] - self.session_start)
         text = seg.get("text", "").strip()
         if not text:
             return
+        self._srt_index += 1
+        idx = self._srt_index
+        start_ts = self._format_srt_timestamp(seg["start"] - self.session_start)
+        end_ts = self._format_srt_timestamp(seg["end"] - self.session_start)
 
         block = f"{idx}\n{start_ts} --> {end_ts}\n{text}\n\n"
         with open(self.srt_path, "a", encoding="utf-8") as f:
