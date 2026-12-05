@@ -38,6 +38,25 @@ python -m src app --output out.srt --model_size medium --width 720
 - The pipeline (LiveStream/AudioCapture/LiveDisplay) is shared with CLI live
   mode — GUI changes must not break `python -m src listen`.
 
+## Selftest + automated release testing
+
+- `NihonSub.exe selftest` (or `python -m src.app selftest`): runs frozen-build
+  diagnostics — each check in an ISOLATED subprocess (`--selftest-check <name>`
+  intercept in `__main__.main()`), writes `nihonsub-selftest.json/.txt` next to
+  the exe, exits 0/1. stdout is None in windowed builds — files + exit codes
+  are the contract.
+- Known segfault traps (both fixed in code, do not regress):
+  1. `QFontDatabase.addApplicationFont()` before any QApplication exists →
+     `register_bundled_fonts()` now creates the app if missing.
+  2. torch loaded before Qt initialization in one process → the selftest child
+     never imports torch; `src/app/__main__.py` keeps module-level imports to
+     stdlib + fire only.
+- `scripts/test_release.py`: downloads the latest exe from GitHub Releases,
+  runs its selftest via WSL interop (`/mnt/c/Users/<user>/nihonsub-test/`),
+  parses the report, prints PASS/FAIL. `--with-model` also loads whisper.
+- CI (`build-windows.yml`) runs `NihonSub.exe selftest` after the build and
+  GATES the release attach on it.
+
 ## Windows .exe
 
 - Built ONLY in CI (windows-latest): `.github/workflows/build-windows.yml`
