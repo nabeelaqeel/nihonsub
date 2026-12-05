@@ -55,7 +55,18 @@ def bundled_font_path() -> Path | None:
 
 
 def register_bundled_fonts() -> bool:
-    """Load the bundled JP font into Qt. Returns True when registered."""
+    """Load the bundled JP font into Qt. Returns True when registered.
+
+    QFontDatabase requires a live QApplication — creates one (offscreen)
+    if none exists yet, since addApplicationFont without an application
+    instance segfaults.
+    """
+    from PySide6.QtWidgets import QApplication
+
+    if QApplication.instance() is None:
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        QApplication(sys.argv if sys.argv else ["nihonsub"])
+
     from PySide6.QtGui import QFontDatabase
 
     font_file = bundled_font_path()

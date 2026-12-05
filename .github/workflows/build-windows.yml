@@ -50,11 +50,22 @@ jobs:
       - name: Build NihonSub.exe
         run: pyinstaller nihonsub_app.spec --noconfirm
 
+      - name: Selftest built exe (gates the release)
+        run: |
+          & .\dist\NihonSub.exe selftest
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content .\dist\nihonsub-selftest.txt -ErrorAction SilentlyContinue
+            exit $LASTEXITCODE
+          }
+          Get-Content .\dist\nihonsub-selftest.txt
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: NihonSub-windows
-          path: dist/NihonSub.exe
+          path: |
+            dist/NihonSub.exe
+            dist/nihonsub-selftest.txt
 
       - name: Attach to release (tags only)
         if: startsWith(github.ref, 'refs/tags/')
