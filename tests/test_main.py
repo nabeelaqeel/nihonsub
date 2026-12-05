@@ -31,11 +31,20 @@ def stub_pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict:
         return [{"start": 0.0, "end": 1.0}]
 
     def fake_load_model(size, device="auto"):
+        model_obj = object()
         calls["model"] = (size, device)
-        return object()
+        calls["model_obj"] = model_obj
+        return model_obj
 
-    def fake_transcribe(model, audio_path):
-        calls["transcribe_input"] = audio_path
+    def fake_transcribe_sliced(model, audio_path, speech_segments,
+                               initial_prompt=None, **kwargs):
+        calls["transcribe"] = {
+            "model": model,
+            "audio_path": audio_path,
+            "speech_segments": speech_segments,
+            "initial_prompt": initial_prompt,
+            "kwargs": kwargs,
+        }
         return [{"start": 0.0, "end": 1.0, "text": "テスト"}], "ja"
 
     def fake_write(segments, output_path, fmt):
@@ -47,7 +56,7 @@ def stub_pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict:
     monkeypatch.setattr(cli, "load_vad_model", fake_load_vad)
     monkeypatch.setattr(cli, "get_speech_timestamps", fake_gst)
     monkeypatch.setattr(cli, "load_model", fake_load_model)
-    monkeypatch.setattr(cli, "transcribe", fake_transcribe)
+    monkeypatch.setattr(cli, "transcribe_sliced", fake_transcribe_sliced)
     monkeypatch.setattr(cli, "write_subtitles", fake_write)
     return calls
 
@@ -140,8 +149,42 @@ class TestPipelineWiring:
         self, tmp_path: Path, stub_pipeline: dict
     ) -> None:
         cli.transcribe_command(str(_touch_input(tmp_path)), model_size="small")
-        assert stub_pipeline["transcribe_input"] == \
+        assert stub_pipeline["transcribe"]["audio_path"] == \
             tmp_path / "episode1.temp.wav"
+
+    def test_speech_segments_reach_transcriber(
+        self, tmp_path: Path, stub_pipeline: dict
+    ) -> None:
+        cli.transcribe_command(str(_touch_input(tmp_path)), model_size="small")
+        assert stub_pipeline["transcribe"]["speech_segments"] == \
+            [{"start": 0.0, "end": 1.0}]
+
+    def test_transcriber_receives_loaded_model(
+        self, tmp_path: Path, stub_pipeline: dict
+    ) -> None:
+        cli.transcribe_command(str(_touch_input(tmp_path)), model_size="small")
+        assert stub_pipeline["transcribe"]["model"] is \
+            stub_pipeline["model_obj"]
+
+    def test_initial_prompt_wiring_from_settings(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+        stub_pipeline: dict,
+    ) -> None:
+        prompt = "以下は日本語のアニメの会話です。"
+        monkeypatch.setattr(cli.settings, "whisper_initial_prompt", prompt,
+                            raising=False)
+        cli.transcribe_command(str(_touch_input(tmp_path)), model_size="small")
+        assert stub_pipeline["transcribe"]["initial_prompt"] == prompt
+
+    def test_initial_prompt_defaults_to_none(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+        stub_pipeline: dict,
+    ) -> None:
+        monkeypatch.delenv("WHISPER_INITIAL_PROMPT", raising=False)
+        monkeypatch.setattr(cli.settings, "whisper_initial_prompt", None,
+                            raising=False)
+        cli.transcribe_command(str(_touch_input(tmp_path)), model_size="small")
+        assert stub_pipeline["transcribe"]["initial_prompt"] is None
 
     def test_write_receives_transcribed_segments(
         self, tmp_path: Path, stub_pipeline: dict

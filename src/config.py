@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     whisper_model_size: str = "medium"
     whisper_device: str = "auto"
+    whisper_initial_prompt: str | None = None
     subtitle_format: str = "srt"
     vad_threshold: float = 0.5
     vad_min_speech_duration_ms: int = 250
