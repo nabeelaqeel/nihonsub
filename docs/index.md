@@ -47,6 +47,7 @@ Requires: Python 3.11+, ffmpeg on PATH.
 - [Configuration](configuration.md) — `.env` reference
 - [VoiceMeeter Guide](voicemeeter.md) — Windows Bluetooth speaker setup
 - [Development](development.md) — contributing and conventions
+- [Git Workflow](git-workflow.md) — branch model (staging/main) and release process
 - [Lessons Learned](lessons-learned.md) — engineering notes
 
 ## License

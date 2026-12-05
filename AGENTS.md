@@ -141,9 +141,12 @@ python -m src listen --model_size small            # faster model for lower late
 - Tests in `tests/` mirroring `src/` structure
 
 ### Git Workflow
-- **Branching**: GitHub Flow — `main` is stable, feature branches (`feat/*`, `fix/*`) PR into `main`
+- **Branching**: two long-lived branches — `staging` (integration, default working branch) and `main` (stable, tagged releases only)
+- **Feature work**: short-lived branches (`feat/*`, `fix/*`, `docs/*`, `chore/*`) cut from `staging`, merged back into `staging`
+- **Releases**: when `staging` is verified → merge to `main` → tag (`v0.1`, `v0.2`, …) → push tag
+- **Hotfixes**: branch from `main`, merge to both `main` and `staging`
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`)
-- **Releases**: Tagged versions (`v0.1`, `v0.2`, etc.)
+- **Details**: `docs/git-workflow.md`
 - User-facing documentation lives in `docs/` — update whenever behavior changes
 
 ---
