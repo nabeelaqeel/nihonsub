@@ -1,7 +1,7 @@
 name: Build Windows App
 
 # Builds NihonSub.exe on every tag and manual dispatch.
-# Attach to a GitHub Release with: git tag v0.3 && git push origin v0.3
+# Attach to a GitHub Release with: git tag v0.3.1 && git push origin v0.3.1
 
 on:
   workflow_dispatch:
@@ -22,20 +22,22 @@ jobs:
       # One step per dependency group: the job's step list then names the
       # exact package that fails on Windows (logs are sign-in-gated, but
       # step outcomes are public via the API).
+      # NOTE: run commands with ":all:" are quoted — an unquoted colon-space
+      # breaks YAML parsing (this bit us once; local yaml.safe_load first).
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
 
       - name: Install torch
-        run: pip install --only-binary :all: torch
+        run: "pip install --only-binary=:all: torch"
 
       - name: Install ASR stack (faster-whisper, silero-vad, av)
-        run: pip install --only-binary :all: faster-whisper "silero-vad>=4.0.0" "av>=11,<15"
+        run: "pip install --only-binary=:all: faster-whisper silero-vad 'av>=11,<15'"
 
       - name: Install audio + GUI + config deps
-        run: pip install --only-binary :all: soundfile sounddevice pydantic pydantic-settings fire rich pyside6
+        run: "pip install --only-binary=:all: soundfile sounddevice pydantic pydantic-settings fire rich pyside6"
 
       - name: Install pyinstaller
-        run: pip install --only-binary :all: "pyinstaller>=6.10.0"
+        run: "pip install --only-binary=:all: 'pyinstaller>=6.10.0'"
 
       - name: Install project (editable, dev + build extras)
         run: pip install -e ".[dev,build]"
