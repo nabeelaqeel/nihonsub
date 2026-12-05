@@ -140,6 +140,55 @@ class TestReadLoop:
         assert stdout.reads_requested == 0
         assert cap._received == []
 
+    def test_callback_exception_does_not_kill_loop(
+        self, capsys: pytest.CaptureFixture
+    ) -> None:
+        values = np.arange(3200, dtype=np.float32)
+        raw = values.tobytes()
+        cap = _make_capture(FakeStdout([raw[:6400], raw[6400:]]))
+        calls: list[np.ndarray] = []
+
+        def flaky_callback(chunk: np.ndarray) -> None:
+            calls.append(chunk)
+            raise RuntimeError("downstream pipeline exploded")
+
+        cap._callback = flaky_callback
+        cap._read_loop()
+        # The second chunk is still delivered after the first raised.
+        assert len(calls) == 2
+        np.testing.assert_array_equal(calls[0], values[:1600])
+        np.testing.assert_array_equal(calls[1], values[1600:])
+
+    def test_callback_exception_prints_traceback(
+        self, capsys: pytest.CaptureFixture
+    ) -> None:
+        raw = np.zeros(1600, dtype=np.float32).tobytes()
+        cap = _make_capture(FakeStdout([raw]))
+
+        def boom(chunk: np.ndarray) -> None:
+            raise RuntimeError("boom")
+
+        cap._callback = boom
+        cap._read_loop()
+        captured = capsys.readouterr()
+        assert "Traceback" in captured.err
+        assert "RuntimeError: boom" in captured.err
+
+    def test_valueerror_from_callback_is_contained(self) -> None:
+        # ValueError is caught by the outer read-except (would break the
+        # loop) — the inner callback guard must contain it first.
+        raw = np.arange(3200, dtype=np.float32).tobytes()
+        cap = _make_capture(FakeStdout([raw[:6400], raw[6400:]]))
+        calls: list[np.ndarray] = []
+
+        def raising_callback(chunk: np.ndarray) -> None:
+            calls.append(chunk)
+            raise ValueError("bad chunk")
+
+        cap._callback = raising_callback
+        cap._read_loop()
+        assert len(calls) == 2
+
 
 class TestCaptureConfig:
     def _patch_platform(self, monkeypatch: pytest.MonkeyPatch, os_name: str,
@@ -277,6 +326,35 @@ class TestSounddeviceFallback:
         assert capture_mod._find_sounddevice_device() == (0, "USB Microphone")
 
 
+class TestSounddeviceImportFailure:
+    """Import failures must degrade to None — sounddevice raises OSError
+    (missing PortAudio), not just ImportError, on real Windows hosts."""
+
+    @staticmethod
+    def _break_import(monkeypatch: pytest.MonkeyPatch, exc: Exception) -> None:
+        import builtins
+        real_import = builtins.__import__
+
+        def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if name == "sounddevice":
+                raise exc
+            return real_import(name, globals, locals, fromlist, level)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+
+    def test_oserror_on_import_returns_none(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._break_import(monkeypatch, OSError("PortAudio library not found"))
+        assert capture_mod._find_sounddevice_device() is None
+
+    def test_importerror_on_import_returns_none(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._break_import(monkeypatch, ImportError("No module named 'sounddevice'"))
+        assert capture_mod._find_sounddevice_device() is None
+
+
 class TestAVFoundationList:
     STDERR = (
         "[AVFoundation input device @ 0x7f800] AVFoundation audio devices:\n"
@@ -326,6 +404,45 @@ class TestAVFoundationList:
         stderr = "[AVFoundation input device @ 0x1] AVFoundation video devices:\n"
         self._patch(monkeypatch, stderr)
         assert capture_mod._find_avfoundation_device() is None
+
+    def test_parses_indev_spelling_identically(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Some ffmpeg versions log "[AVFoundation indev @ 0x…]" instead of
+        # "[AVFoundation input device @ 0x…]" — parse both.
+        stderr = self.STDERR.replace(
+            "[AVFoundation input device @", "[AVFoundation indev @"
+        )
+        self._patch(monkeypatch, stderr)
+        assert capture_mod._list_avfoundation_devices() == [
+            {"index": 0, "name": "BlackHole 2ch"},
+            {"index": 1, "name": "Ambient Soundtrack Pro"},
+        ]
+
+    def test_indev_spelling_prefers_blackhole(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stderr = self.STDERR.replace(
+            "[AVFoundation input device @", "[AVFoundation indev @"
+        )
+        self._patch(monkeypatch, stderr)
+        assert capture_mod._find_avfoundation_device() == 0
+
+    def test_mixed_spellings_are_parsed(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stderr = (
+            "[AVFoundation input device @ 0x1] AVFoundation audio devices:\n"
+            "[AVFoundation indev @ 0x1] [0] BlackHole 2ch\n"
+            "[AVFoundation input device @ 0x1] [1] Ambient Soundtrack Pro\n"
+            "[AVFoundation indev @ 0x1] AVFoundation video devices:\n"
+            "[AVFoundation input device @ 0x1] [0] Capture screen 0\n"
+        )
+        self._patch(monkeypatch, stderr)
+        assert capture_mod._list_avfoundation_devices() == [
+            {"index": 0, "name": "BlackHole 2ch"},
+            {"index": 1, "name": "Ambient Soundtrack Pro"},
+        ]
 
 
 class TestDetectFfmpeg:

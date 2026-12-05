@@ -1,6 +1,7 @@
 import platform
 import subprocess
 import threading
+import traceback
 import re
 import numpy as np
 
@@ -62,7 +63,9 @@ def _find_wasapi_ffmpeg() -> str | None:
 def _find_sounddevice_device() -> tuple[int, str] | None:
     try:
         import sounddevice as sd
-    except ImportError:
+    except (ImportError, OSError):
+        # ImportError: sounddevice not installed.
+        # OSError: sounddevice installed but PortAudio library missing.
         return None
 
     priority_keywords = ["voicemeeter", "voice meeter", "vaio", "cable", "loopback", "stereo mix"]
@@ -92,7 +95,10 @@ def _list_avfoundation_devices() -> list[dict]:
     devices = []
     current_section = None
     for line in proc.stderr.split("\n"):
-        if "[AVFoundation input device @ " not in line:
+        # ffmpeg spells the indev prefix "[AVFoundation input device @ 0x…]"
+        # on some versions and "[AVFoundation indev @ 0x…]" on others —
+        # "AVFoundation in" covers both while keeping parsing identical.
+        if "AVFoundation in" not in line:
             continue
         line = line.split("] ", 1)[-1] if "] " in line else line
         line = line.strip()
@@ -295,7 +301,12 @@ class AudioCapture:
                 if usable > 0:
                     chunk = np.frombuffer(data[:usable], dtype=np.float32)
                     if self._callback:
-                        self._callback(chunk)
+                        try:
+                            self._callback(chunk)
+                        except Exception:
+                            # A user-callback error must not kill the capture
+                            # thread — report it and keep the loop alive.
+                            traceback.print_exc()
             except (BrokenPipeError, OSError, ValueError):
                 break
 

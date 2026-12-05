@@ -9,6 +9,7 @@ from src.config import Settings, settings
 ENV_NAMES = [
     "WHISPER_MODEL_SIZE",
     "WHISPER_DEVICE",
+    "WHISPER_INITIAL_PROMPT",
     "SUBTITLE_FORMAT",
     "VAD_THRESHOLD",
     "VAD_MIN_SPEECH_DURATION_MS",
@@ -29,6 +30,7 @@ class TestDefaults:
         s = Settings()
         assert s.whisper_model_size == "medium"
         assert s.whisper_device == "auto"
+        assert s.whisper_initial_prompt is None
         assert s.subtitle_format == "srt"
         assert s.vad_threshold == 0.5
         assert s.vad_min_speech_duration_ms == 250
@@ -48,6 +50,7 @@ class TestEnvOverride:
     ) -> None:
         monkeypatch.setenv("WHISPER_MODEL_SIZE", "small")
         monkeypatch.setenv("WHISPER_DEVICE", "cpu")
+        monkeypatch.setenv("WHISPER_INITIAL_PROMPT", "以下は日本語のアニメです。")
         monkeypatch.setenv("SUBTITLE_FORMAT", "vtt")
         monkeypatch.setenv("VAD_THRESHOLD", "0.7")
         monkeypatch.setenv("VAD_MIN_SPEECH_DURATION_MS", "100")
@@ -55,6 +58,7 @@ class TestEnvOverride:
         s = Settings()
         assert s.whisper_model_size == "small"
         assert s.whisper_device == "cpu"
+        assert s.whisper_initial_prompt == "以下は日本語のアニメです。"
         assert s.subtitle_format == "vtt"
         assert s.vad_threshold == 0.7
         assert s.vad_min_speech_duration_ms == 100

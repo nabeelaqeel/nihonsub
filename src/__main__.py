@@ -10,7 +10,7 @@ from src.config import settings
 from src.audio.extractor import extract_audio, get_audio_duration
 from src.audio.processor import load_vad_model, get_speech_timestamps
 from src.audio.capture import AudioCapture
-from src.transcription.engine import load_model, transcribe
+from src.transcription.engine import load_model, transcribe_sliced
 from src.transcription.stream import LiveStream
 from src.transcription.display import LiveDisplay
 from src.subtitle.generator import write_subtitles
@@ -59,8 +59,11 @@ def transcribe_command(
         print(f"Loading faster-whisper model ({model_size})...")
         model = load_model(model_size, settings.whisper_device)
 
-        print(f"Transcribing...")
-        segments, detected_lang = transcribe(model, audio_path)
+        print(f"Transcribing (VAD-sliced)...")
+        segments, detected_lang = transcribe_sliced(
+            model, audio_path, speech_segments,
+            initial_prompt=settings.whisper_initial_prompt,
+        )
         print(f"Detected language: {detected_lang}")
         print(f"Transcribed {len(segments)} segments")
 
