@@ -57,7 +57,6 @@ nav:
   - Development:
       - Architecture: architecture.md
       - Contributing: development.md
-      - Git Workflow: git-workflow.md
       - Lessons Learned: lessons-learned.md
       - Packaging Plan: plans/packaging.md
   - Releases:

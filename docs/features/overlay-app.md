@@ -60,7 +60,7 @@ No Python installation required on the target machine.
 ### Build the .exe locally on Windows
 
 ```powershell
-git checkout staging && git pull
+git pull
 python -m venv .venv ; .venv\Scripts\activate
 pip install -e ".[build]"
 pyinstaller nihonsub_app.spec --noconfirm

@@ -38,12 +38,12 @@ Use the repo venv (`.venv/bin/pytest tests/`) — system python is PEP 668-locke
 
 ## Making Changes
 
-See [git-workflow.md](git-workflow.md) for the full branch model and release process.
+All development happens on `main` (trunk-based):
 
-1. Branch from `staging` (the integration branch): `git checkout staging && git checkout -b feat/my-feature`
-2. Make changes, commit with conventional commit messages
-3. Merge back into `staging` (PR or local `--no-ff` merge)
-4. Releases: when `staging` is verified, merge to `main`, tag (`v0.x`), push — see the doc for exact steps
+1. Keep `main` up to date: `git checkout main && git pull`
+2. Make changes, commit with conventional commit messages (a short `feat/*`/`fix/*` branch is fine for risky work — merge it back promptly)
+3. Keep the suite green before pushing: `.venv/bin/pytest tests/ -q`
+4. Releases: tag `main` (`git tag v0.x && git push origin v0.x`) — CI builds the Windows .exe and attaches it to the Release
 
 ## Pull Request Checklist
 

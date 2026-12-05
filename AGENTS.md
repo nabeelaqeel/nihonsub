@@ -142,12 +142,9 @@ python -m src listen --model_size small            # faster model for lower late
 - Tests in `tests/` mirroring `src/` structure
 
 ### Git Workflow
-- **Branching**: two long-lived branches — `staging` (integration, default working branch) and `main` (stable, tagged releases only)
-- **Feature work**: short-lived branches (`feat/*`, `fix/*`, `docs/*`, `chore/*`) cut from `staging`, merged back into `staging`
-- **Releases**: when `staging` is verified → merge to `main` → tag (`v0.1`, `v0.2`, …) → push tag
-- **Hotfixes**: branch from `main`, merge to both `main` and `staging`
+- **Branching**: trunk-based — all work happens on `main`. Optional short-lived branches (`feat/*`, `fix/*`) for risky changes, merged back promptly
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`)
-- **Details**: `docs/git-workflow.md`
+- **Releases**: tag directly on `main` (`v0.1`, `v0.2`, …) → push tag → CI builds the Windows .exe and attaches it to the GitHub Release
 - User-facing documentation lives in `docs/` — update whenever behavior changes
 
 ---
