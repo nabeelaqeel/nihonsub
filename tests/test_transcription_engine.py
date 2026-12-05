@@ -300,6 +300,16 @@ class TestTranscribeSliced:
         assert len(model.calls) == 1
         assert len(model.calls[0][0]) == int(1.2 * SR)  # 1.0 s + 0.2 s pad
 
+    def test_sliced_call_count_reduced_by_merging(
+        self, decode_record: dict
+    ) -> None:
+        # Two segments 0.3 s apart merge under the default 1.0 s gap ->
+        # one Whisper call instead of two (context restoration).
+        segs = [{"start": 0.0, "end": 1.0}, {"start": 1.3, "end": 2.0}]
+        model = _SlicedStubModel()
+        engine.transcribe_sliced(model, "ep.wav", segs)
+        assert len(model.calls) == 1
+
 
 class TestMergeCloseSegments:
     def test_merges_within_gap(self) -> None:
@@ -329,13 +339,3 @@ class TestMergeCloseSegments:
         segs = [{"start": 0.0, "end": 1.0}, {"start": 2.0, "end": 3.0}]
         out = engine.merge_close_segments(segs, max_gap_s=1.0)
         assert out == [{"start": 0.0, "end": 3.0}]
-
-    def test_sliced_call_count_reduced_by_merging(
-        self, decode_record: dict
-    ) -> None:
-        # Two segments 0.3 s apart merge under the default 1.0 s gap ->
-        # one Whisper call instead of two (context restoration).
-        segs = [{"start": 0.0, "end": 1.0}, {"start": 1.3, "end": 2.0}]
-        model = _SlicedStubModel()
-        engine.transcribe_sliced(model, "ep.wav", segs)
-        assert len(model.calls) == 1
